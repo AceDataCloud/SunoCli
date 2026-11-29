@@ -94,6 +94,18 @@ class TestSunoClient:
         assert request.headers["authorization"] == "Bearer test-token"
         assert request.content == b'{"audio_id":"33333333-3333-4333-8333-333333333333"}'
 
+    @respx.mock
+    def test_check_persona_availability(self, client, mock_availability_response):
+        route = respx.post("https://api.test.local/suno/availability").mock(
+            return_value=httpx.Response(200, json=mock_availability_response)
+        )
+        result = client.check_availability(persona_id=mock_availability_response["data"]["id"])
+        assert result == mock_availability_response
+        assert (
+            route.calls.last.request.content
+            == b'{"persona_id":"33333333-3333-4333-8333-333333333333"}'
+        )
+
     def test_request_uses_accept_header_override(self, client):
         """Test accept is sent as a header and not as a JSON body field."""
         mock_response = MagicMock()

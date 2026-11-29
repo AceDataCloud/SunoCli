@@ -938,6 +938,43 @@ class TestAvailabilityCommand:
             mock_availability_response if output_json else mock_availability_response["data"]
         )
 
+    @pytest.mark.parametrize("available", [True, False])
+    @pytest.mark.parametrize("output_json", [False, True])
+    @respx.mock
+    def test_persona_availability(self, runner, mock_availability_response, available, output_json):
+        mock_availability_response["data"]["available"] = available
+        persona_id = mock_availability_response["data"]["id"]
+        route = respx.post("https://api.acedata.cloud/suno/availability").mock(
+            return_value=Response(200, json=mock_availability_response)
+        )
+        args = ["--token", "test-token", "availability", "--persona-id", persona_id]
+        if output_json:
+            args.append("--json")
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0, result.output
+        assert route.call_count == 1
+        assert json.loads(route.calls.last.request.content) == {"persona_id": persona_id}
+        assert json.loads(result.output) == (
+            mock_availability_response if output_json else mock_availability_response["data"]
+        )
+
+    @pytest.mark.parametrize(
+        "args",
+        [
+            ["--persona-id", "not-a-uuid"],
+            [
+                "33333333-3333-4333-8333-333333333333",
+                "--persona-id",
+                "33333333-3333-4333-8333-333333333333",
+            ],
+        ],
+    )
+    @respx.mock
+    def test_persona_availability_rejects_invalid_input(self, runner, args):
+        result = runner.invoke(cli, ["availability", *args])
+        assert result.exit_code == 2
+        assert not respx.calls
+
     @pytest.mark.parametrize("audio_id", [None, "", "not-a-uuid"])
     @respx.mock
     def test_availability_requires_uuid(self, runner, audio_id):

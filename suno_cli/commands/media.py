@@ -161,17 +161,27 @@ def midi(
     epilog=(
         "AUDIO_ID is the song UUID from a completed Suno task, not the task ID. "
         "Success provides positive evidence, not a guarantee of later processing. "
-        "Unknown availability is an error, never false."
+        "Alternatively, use --persona-id with the original application and caller on a "
+        "creation channel that supports persona checks. A verified private clone can be "
+        "unavailable (false); unknown availability is an error, never false."
     )
 )
-@click.argument("audio_id", type=click.UUID)
+@click.argument("audio_id", type=click.UUID, required=False)
+@click.option("--persona-id", type=click.UUID, help="Check a voice instead of a song.")
 @click.option("--json", "output_json", is_flag=True, help="Output raw JSON.")
 @click.pass_context
-def availability(ctx: click.Context, audio_id: UUID, output_json: bool) -> None:
-    """Check audio availability on the current channel synchronously."""
+def availability(
+    ctx: click.Context, audio_id: UUID | None, persona_id: UUID | None, output_json: bool
+) -> None:
+    """Check audio or persona availability synchronously."""
+    if (audio_id is None) == (persona_id is None):
+        raise click.UsageError("Provide either AUDIO_ID or --persona-id, not both.")
     client = get_client(ctx.obj.get("token"))
     try:
-        result = client.check_availability(audio_id=str(audio_id))
+        result = client.check_availability(
+            audio_id=str(audio_id) if audio_id is not None else None,
+            persona_id=str(persona_id) if persona_id is not None else None,
+        )
         print_json(result if output_json else result["data"])
     except SunoError as e:
         print_error(e.message)

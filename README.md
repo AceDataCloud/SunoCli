@@ -10,14 +10,9 @@ suno --help
 suno models
 ```
 
-The commands above show local help/reference information and do not submit a generation. Then follow **Get API Token** below: register/sign in, initialize General application if needed, create/copy an application key, and store it in the terminal's `ACEDATACLOUD_API_TOKEN` environment variable. Do not use a platform management token.
+The commands above show local help/reference information and do not submit a generation. Then follow **Get API Token** below: register/sign in, initialize General application if needed, copy the General application API key, and store it in the terminal's `ACEDATACLOUD_API_TOKEN` environment variable. Do not use a platform management token.
 
 Generation follows your account's current service access, balance and pricing. Save the returned task ID and query that **same ID**; do not repeat generation while a task is pending.
-
-```text
-suno task <task-id>
-suno wait <task-id> --interval 5
-```
 
 A successful command or running preview does not prove a completed media result. Check the task's terminal outcome and returned media link. [中文首次使用指南](https://github.com/AceDataCloud/Clis/blob/main/docs/SERVICE_PACKAGES_zh-CN.md) · [Service-name package directory](https://github.com/AceDataCloud/Clis/blob/main/docs/SERVICE_PACKAGES.md)
 
@@ -49,13 +44,11 @@ Generate AI music, lyrics, and manage audio projects directly from your terminal
 
 1. Open [Ace Data Cloud → Applications](https://platform.acedata.cloud/console/applications?utm_source=github&utm_medium=referral&utm_campaign=evergreen). Sign in, or register an account first.
 2. Find **General application**. If it has not been created, choose **Initialize General Application**. A general key can use the services available to your account; a dedicated application's key is limited to its service. Check the required service/model access and [current pricing](https://platform.acedata.cloud/models?utm_source=github&utm_medium=referral&utm_campaign=evergreen).
-3. Copy the **API Key** from the application card, or open **Keys / Manage Keys → Create** to create a separate key for this integration. Give it a recognizable name so you can revoke or rotate it independently.
-4. When creating a key, review **Expiration Time**, **Set Usage Limitation**, and **Allowed APIs**. Enable only the restrictions you need, allow the operations you will call, then click **Create** and copy the token from the key list. Task lookup does not grant permission to submit a generation. Confirm the application's balance can cover your first request; any trial allowance is whatever your account currently displays.
-5. Copy only the token value, without quotation marks, spaces, or `Bearer `. An API Key / API Token field expects this raw value; only a manually configured HTTP `Authorization` header needs the `Bearer ` prefix. A `platform-...` account-management token cannot replace a generation API key.
+3. In **General application → API KEY**, click the copy button marked **1** below. Use the raw token value without quotes, spaces or `Bearer `. A `platform-...` account-management token cannot replace it.
+
+Check the key's service access and balance before submitting; task lookup permission alone does not permit generation. See the [detailed key guide (English)](https://platform.acedata.cloud/documents/platform-credential-create?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen).
 
 ![Copy an application API key or open Manage Keys](https://raw.githubusercontent.com/AceDataCloud/NanoBananaDify/2522b2f57210597af2db866445319334a1677a23/_assets/tutorial/get-api-key-en.png)
-
-![Create a separately named key with optional restrictions](https://raw.githubusercontent.com/AceDataCloud/NanoBananaDify/2522b2f57210597af2db866445319334a1677a23/_assets/tutorial/create-api-key-en.png)
 
 Save the key in the client's credential store or the environment variable shown below. Never put it in a prompt, shared workflow, screenshot, or Git commit. If authentication fails, check the full copied value, application/service access, expiration, usage limit, and balance before creating another key.
 
@@ -85,7 +78,26 @@ cp .env.example .env
 # Edit .env with your token
 ```
 
-### 4. Use
+### 4. Generate music
+
+```bash
+suno generate "A song for Christmas" --model chirp-v6 --json
+```
+
+Successful response excerpt from the public music guide (delivery fields only; your IDs and songs will differ):
+
+```json
+{
+  "success": true,
+  "task_id": "e72fb249-bd5b-4e2a-b20c-8a06fea5ac14",
+  "trace_id": "7dbc5b6a-b2c0-4d85-9d39-fa8a8a785ccf",
+  "data": [{"id": "b481b17a-bf50-4e10-8adc-4d5635050893", "title": "Under the Mistletoe", "audio_url": "https://cdn.acedata.cloud/assets/examples/fish/5ade0339-5f11-487e-aacc-06a908271706-8e3fcb0e5547.mp3", "state": "succeeded", "duration": 154.92}]
+}
+```
+
+The excerpt shows the first song from the guide, not a guarantee of a particular model's output. Open `data[].audio_url` to listen. Without `--async` this command waits for the generated songs; see the [music guide (English)](https://platform.acedata.cloud/documents/suno-audios?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen) for full response fields.
+
+## More examples
 
 ```bash
 # Generate music from a prompt
@@ -177,15 +189,39 @@ For another edit, use the chosen **complete result's audio ID**, not its task ID
 
 Successful `suno lyrics` requests cost **0.08 Credits** each, even when several lyric candidates are returned. Successful `suno voice` creation costs **0.15 Credits** per request. Successful `suno stems` (`action=stems`) costs **0.56 Credits** per request, with vocals and accompaniment counted together. Failed requests are not charged; applicable consumption discounts follow the actual bill. These prices do not apply to other actions such as `all_stems` or `extract_stem`.
 
-### Audio availability precheck
+### Audio and persona availability precheck
+
+Use the song's `audio_id` from a completed Suno task, not its `task_id`. To check a voice instead, pass `--persona-id` from voice creation, using the original application and caller on a creation channel that supports persona checks. Supply exactly one UUID. Both checks call authenticated `POST /suno/availability` synchronously, currently consume no Credits, and do not submit a generation or poll a task.
 
 ```bash
 suno availability 33333333-3333-4333-8333-333333333333 --json
 ```
 
-Replace the example UUID with the song's `audio_id` from a completed Suno task, not its `task_id`. `suno availability <audio_id>` calls authenticated `POST /suno/availability` synchronously before operations such as extend or cover. It currently consumes no Credits and does not submit a generation or poll a task.
+```json
+{
+  "success": true,
+  "task_id": "11111111-1111-4111-8111-111111111111",
+  "trace_id": "22222222-2222-4222-8222-222222222222",
+  "data": {"id": "33333333-3333-4333-8333-333333333333", "available": true}
+}
+```
 
-A successful check returns `data.id` and `data.available: true`: positive evidence on the current channel, not a guarantee that a later operation will succeed. The state can change between the check and processing. Unknown availability returns an error (including `503 availability_unknown`), never `available: false`. Invalid audio ID format returns 400 at the API boundary; the CLI rejects non-UUID input locally. Authentication, rate-limit and upstream errors also exit nonzero without automatic retries; retain the returned task/trace IDs for support. `--json` preserves the full successful response, including `task_id` and `trace_id`; without it, the command prints the `data` object.
+```bash
+suno availability --persona-id 33333333-3333-4333-8333-333333333333 --json
+```
+
+```json
+{
+  "success": true,
+  "task_id": "11111111-1111-4111-8111-111111111111",
+  "trace_id": "22222222-2222-4222-8222-222222222222",
+  "data": {"id": "33333333-3333-4333-8333-333333333333", "available": true}
+}
+```
+
+These are the public guide's example responses; replace its resource UUID with your own. `available: true` is positive evidence, not a guarantee of later generation. A verified private clone whose associated account is offline can return HTTP 200 with `available: false`; recheck later. Unknown availability, including unverifiable ownership or an offline public singer-style creation account, returns `503 availability_unknown`, not false. Song checks still return true only when availability is confirmed.
+
+Invalid or conflicting IDs are rejected locally. Authentication, rate-limit and service errors exit nonzero without automatic retries. Keep returned task/trace IDs for support. `--json` preserves the full successful response; otherwise only `data` is printed. See the [availability guide (English)](https://platform.acedata.cloud/documents/suno-availability-integration?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen).
 
 ### Audio generation and processing failures
 
@@ -198,7 +234,7 @@ An `audio_id` identifies reference music for operations such as cover, extend an
 | 500 | `suno_model_unavailable` | The selected model is unavailable for this operation. |
 | 500 | `suno_processing_failed` | Music processing returned no audio. |
 
-If one of these errors occurs, retain the original `task_id` (when available) and the error's `trace_id`, and contact support. The CLI displays the HTTP error body and exits nonzero; it does not automatically resubmit the operation. Do not treat a working download link as evidence that another processing attempt will succeed.
+The optional boolean `error.retryable` describes the public operation: `true` permits a later retry with the same parameters, `false` means not to retry unchanged, and an absent field is not permission to resend based on HTTP status or error text. Retry success is billed normally. The CLI displays the error and exits nonzero without automatic retries. If acceptance or delivery is uncertain, query the original `task_id` instead of generating again; retain its `trace_id` for support. A working download link does not prove that processing will succeed.
 
 ### Lyrics
 
@@ -245,7 +281,7 @@ If one of these errors occurs, retain the original `task_id` (when available) an
 | `suno persona-delete <persona_id>` | Delete a saved voice style |
 | `suno voice <audio_url>` | Create a voice style from an external voice recording |
 | `suno upload <audio_url>` | Upload external audio for processing |
-| `suno availability <audio_id>` | Check positive evidence of audio availability before processing |
+| `suno availability [audio_id] [--persona-id <uuid>]` | Check exactly one song or persona synchronously |
 | `suno models` | List available Suno models |
 | `suno actions` | List available API actions |
 | `suno lyric-format` | Show lyrics formatting guide |
