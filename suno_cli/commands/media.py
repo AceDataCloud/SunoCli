@@ -135,9 +135,9 @@ def wav(
 def midi(
     ctx: click.Context, audio_id: str, callback_url: str | None, async_mode: bool, output_json: bool
 ) -> None:
-    """Get MIDI data extracted from a generated song.
+    """Get MIDI data from a separated instrument track.
 
-    AUDIO_ID is the ID of the song.
+    AUDIO_ID is the selected track's data[].id from a completed all-stems task.
     """
     client = get_client(ctx.obj.get("token"))
     try:
@@ -236,16 +236,20 @@ def timing(ctx: click.Context, audio_id: str, output_json: bool) -> None:
 def extract_vocals(
     ctx: click.Context,
     audio_id: str,
-    vocal_start: float | None,
-    vocal_end: float | None,
+    vocal_start: float,
+    vocal_end: float,
     callback_url: str | None,
     async_mode: bool,
     output_json: bool,
 ) -> None:
-    """Extract the vocal track from a generated song.
+    """Extract a VOX voice segment shorter than 30 seconds.
 
-    AUDIO_ID is the ID of the song.
+    AUDIO_ID is the original song ID; times are relative to its start.
     """
+    if vocal_end <= vocal_start:
+        raise click.BadParameter("--vocal-end must be greater than --vocal-start.")
+    if vocal_end - vocal_start >= 30:
+        raise click.BadParameter("The vocal segment must be shorter than 30 seconds.")
     client = get_client(ctx.obj.get("token"))
     try:
         result = client.get_vox(

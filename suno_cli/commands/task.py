@@ -110,11 +110,13 @@ def wait(
 
                 task_status = data.get("status") if isinstance(data, dict) else None
                 if not task_status and isinstance(data, dict):
-                    task_status = (
-                        "completed"
-                        if data.get("finished_at") or data.get("response")
-                        else "processing"
-                    )
+                    task_status = "processing"
+                    if data.get("finished_at"):
+                        task_status = (
+                            "failed"
+                            if data.get("response", {}).get("success") is False
+                            else "completed"
+                        )
                 status.update(f"[bold]Task {task_id}: {task_status} ({elapsed:.0f}s elapsed)")
 
                 if task_status in ("completed", "complete"):
@@ -125,7 +127,10 @@ def wait(
                     return
 
                 if task_status == "failed":
-                    print_error(f"Task failed: {data.get('error', 'unknown error')}")
+                    error = data.get("response", {}).get(
+                        "error", data.get("error", "unknown error")
+                    )
+                    print_error(f"Task failed: {error}")
                     if output_json:
                         print_json(result)
                     raise SystemExit(1)

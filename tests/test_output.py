@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from suno_cli.core.output import (
     DEFAULT_MODEL,
     SUNO_MODELS,
@@ -83,6 +85,19 @@ class TestPrintAudioResult:
         assert "test-task-123" in captured.out
         assert "Test Song" in captured.out
 
+    def test_remaster_result_without_model(self, capsys):
+        print_audio_result(
+            {
+                "success": True,
+                "task_id": "remaster-task",
+                "data": [{"id": "remastered-audio", "title": "Remastered song"}],
+            }
+        )
+        output = capsys.readouterr().out
+        assert "remastered-audio" in output
+        assert "Remastered song" in output
+        assert "Model" not in output
+
     def test_print_audio_result_empty_data(self, capsys):
         print_audio_result({"success": True, "task_id": "t-1", "data": []})
         captured = capsys.readouterr()
@@ -107,6 +122,19 @@ class TestPrintLyricsResult:
 class TestPrintTaskResult:
     """Tests for task result formatting."""
 
+    @pytest.mark.parametrize(
+        ("record", "expected"),
+        [
+            ({"response": {"success": True}}, "processing"),
+            ({"finished_at": None, "response": {"success": True}}, "processing"),
+            ({"finished_at": 1796063763.654, "response": {"success": True}}, "completed"),
+            ({"finished_at": 1796063763.654, "response": {"success": False}}, "failed"),
+        ],
+    )
+    def test_record_status(self, capsys, record, expected):
+        print_task_result({"id": "task-123", **record})
+        assert expected in capsys.readouterr().out
+
     def test_print_task_result(self, capsys, mock_task_response):
         print_task_result(mock_task_response)
         captured = capsys.readouterr()
@@ -121,7 +149,13 @@ class TestPrintModels:
     def test_print_models(self, capsys):
         print_models()
         captured = capsys.readouterr()
-        assert "chirp-v5-5" in captured.out
-        assert "chirp-v5" in captured.out
-        assert "chirp-v4-5" in captured.out
-        assert "chirp-v3-0" in captured.out
+        assert "Recommended Suno Models" in captured.out
+        assert "chirp-v6" in captured.out
+        assert "chirp-v6-wild" in captured.out
+        assert "chirp-v6-mini" in captured.out
+        assert "Legacy identifiers" in captured.out
+        assert "original rates" in captured.out
+        assert captured.out.index("chirp-v6-mini") < captured.out.index("Legacy identifiers")
+        for model in SUNO_MODELS:
+            assert model in captured.out
+        assert "8 min" not in captured.out

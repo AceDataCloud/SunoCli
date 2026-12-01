@@ -243,16 +243,31 @@ class TestGenerateCommands:
         assert result.exit_code == 0
         assert "test-task-123" in result.output
 
+    @pytest.mark.parametrize(
+        "model",
+        [
+            "chirp-v6",
+            "chirp-v6-wild",
+            "chirp-v6-mini",
+            "chirp-v5-5",
+            "chirp-v5",
+            "chirp-v4-5-plus",
+            "chirp-v4-5",
+            "chirp-v4",
+            "chirp-v3-5",
+            "chirp-v3-0",
+        ],
+    )
     @respx.mock
-    def test_generate_with_v6_model(self, runner, mock_audio_response):
+    def test_generate_with_public_model(self, runner, mock_audio_response, model):
         route = respx.post("https://api.acedata.cloud/suno/audios").mock(
             return_value=Response(200, json=mock_audio_response)
         )
         result = runner.invoke(
-            cli, ["--token", "test-token", "generate", "test", "--model", "chirp-v6", "--json"]
+            cli, ["--token", "test-token", "generate", "test", "--model", model, "--json"]
         )
         assert result.exit_code == 0
-        assert json.loads(route.calls[0].request.content)["model"] == "chirp-v6"
+        assert json.loads(route.calls[0].request.content)["model"] == model
 
     @respx.mock
     def test_generate_instrumental(self, runner, mock_audio_response):
@@ -617,11 +632,52 @@ class TestGenerateCommands:
 
     @respx.mock
     def test_remaster(self, runner, mock_audio_response):
-        respx.post("https://api.acedata.cloud/suno/audios").mock(
+        route = respx.post("https://api.acedata.cloud/suno/audios").mock(
             return_value=Response(200, json=mock_audio_response)
         )
         result = runner.invoke(cli, ["--token", "test-token", "remaster", "audio-123", "--json"])
         assert result.exit_code == 0
+        assert json.loads(route.calls[0].request.content) == {
+            "action": "remaster",
+            "audio_id": "audio-123",
+        }
+        assert json.loads(result.output) == mock_audio_response
+
+    @pytest.mark.parametrize("variation", ["subtle", "normal", "high"])
+    @respx.mock
+    def test_remaster_variation(self, runner, mock_audio_response, variation):
+        route = respx.post("https://api.acedata.cloud/suno/audios").mock(
+            return_value=Response(200, json=mock_audio_response)
+        )
+        result = runner.invoke(
+            cli,
+            [
+                "--token",
+                "test-token",
+                "remaster",
+                "audio-123",
+                "--variation-category",
+                variation,
+                "--async",
+                "--callback-url",
+                "https://example.com/callback",
+                "--json",
+            ],
+        )
+        assert result.exit_code == 0
+        assert json.loads(route.calls[0].request.content) == {
+            "action": "remaster",
+            "audio_id": "audio-123",
+            "variation_category": variation,
+            "async": True,
+            "callback_url": "https://example.com/callback",
+        }
+
+    @respx.mock
+    def test_remaster_invalid_variation(self, runner):
+        result = runner.invoke(cli, ["remaster", "audio-123", "--variation-category", "extreme"])
+        assert result.exit_code == 2
+        assert not respx.calls
 
     @respx.mock
     def test_concat(self, runner, mock_audio_response):
@@ -818,7 +874,7 @@ class TestGenerateCommands:
 
     @respx.mock
     def test_remaster_with_model(self, runner, mock_audio_response):
-        respx.post("https://api.acedata.cloud/suno/audios").mock(
+        route = respx.post("https://api.acedata.cloud/suno/audios").mock(
             return_value=Response(200, json=mock_audio_response)
         )
         result = runner.invoke(
@@ -826,6 +882,7 @@ class TestGenerateCommands:
             ["--token", "test-token", "remaster", "audio-123", "--model", "chirp-v5", "--json"],
         )
         assert result.exit_code == 0
+        assert json.loads(route.calls[0].request.content)["model"] == "chirp-v5"
 
     @respx.mock
     def test_concat_with_callback(self, runner, mock_audio_response):
@@ -1112,6 +1169,40 @@ class TestMediaCommands:
         result = runner.invoke(cli, ["--token", "test-token", "timing", "audio-123", "--json"])
         assert result.exit_code == 0
 
+    @pytest.mark.parametrize(("start", "end"), [(10, 10), (10, 9), (0, 30), (10, 40.1)])
+    @respx.mock
+    def test_vocals_rejects_invalid_segment(self, runner, start, end):
+        result = runner.invoke(
+            cli,
+            ["vocals", "audio-123", "--vocal-start", str(start), "--vocal-end", str(end)],
+        )
+        assert result.exit_code == 2
+        assert not respx.calls
+
+    @respx.mock
+    def test_vocals_fractional_segment(self, runner, mock_media_response):
+        route = respx.post("https://api.acedata.cloud/suno/vox").mock(
+            return_value=Response(200, json=mock_media_response)
+        )
+        result = runner.invoke(
+            cli,
+            [
+                "--token",
+                "test-token",
+                "vocals",
+                "audio-123",
+                "--vocal-start",
+                "35.5",
+                "--vocal-end",
+                "65.4",
+                "--json",
+            ],
+        )
+        assert result.exit_code == 0
+        payload = json.loads(route.calls[0].request.content)
+        assert payload["vocal_start"] == 35.5
+        assert payload["vocal_end"] == 65.4
+
     @respx.mock
     def test_vocals(self, runner, mock_media_response):
         respx.post("https://api.acedata.cloud/suno/vox").mock(
@@ -1127,7 +1218,7 @@ class TestMediaCommands:
                 "--vocal-start",
                 "0",
                 "--vocal-end",
-                "60",
+                "20",
             ],
         )
         assert result.exit_code == 0
@@ -1153,7 +1244,7 @@ class TestMediaCommands:
                 "--vocal-start",
                 "0",
                 "--vocal-end",
-                "60",
+                "20",
             ],
         )
         assert result.exit_code == 0
@@ -1165,6 +1256,44 @@ class TestMediaCommands:
 
 class TestTaskCommands:
     """Tests for task management commands."""
+
+    @pytest.mark.parametrize("finished_at", [None, "absent"])
+    @pytest.mark.parametrize("success", [True, False])
+    @pytest.mark.parametrize("output_json", [True, False])
+    @respx.mock
+    def test_wait_task_outcome(self, runner, monkeypatch, finished_at, success, output_json):
+        monkeypatch.setattr("suno_cli.commands.task.time.sleep", lambda _: None)
+        pending = {
+            "id": "task-123",
+            "response": {"success": True, "data": [{"state": "running"}]},
+        }
+        if finished_at is None:
+            pending["finished_at"] = None
+        completed = {
+            "id": "task-123",
+            "finished_at": 1796063763.654,
+            "response": {"success": success},
+        }
+        if not success:
+            completed["response"]["error"] = {
+                "code": "timeout",
+                "message": "timeout while waiting for audio generation",
+            }
+        route = respx.post("https://api.acedata.cloud/suno/tasks").mock(
+            side_effect=[Response(200, json=pending), Response(200, json=completed)]
+        )
+        args = ["--token", "test-token", "wait", "task-123"]
+        if output_json:
+            args.append("--json")
+        result = runner.invoke(cli, args)
+        assert result.exit_code == (0 if success else 1)
+        assert route.call_count == 2
+        for call in route.calls:
+            assert json.loads(call.request.content) == {"action": "retrieve", "id": "task-123"}
+        if output_json:
+            assert json.loads(result.stdout) == completed
+        if not success:
+            assert "timeout while waiting for audio generation" in " ".join(result.stderr.split())
 
     @respx.mock
     def test_task_json(self, runner, mock_task_response):
@@ -1880,7 +2009,7 @@ class TestUpdatedMediaCommands:
                 "--vocal-start",
                 "10",
                 "--vocal-end",
-                "60",
+                "20",
                 "--json",
             ],
         )
@@ -1901,7 +2030,7 @@ class TestUpdatedMediaCommands:
                 "--vocal-start",
                 "10",
                 "--vocal-end",
-                "60",
+                "20",
                 "--callback-url",
                 "https://example.com/cb",
                 "--json",

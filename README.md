@@ -84,18 +84,33 @@ cp .env.example .env
 suno generate "A song for Christmas" --model chirp-v6 --json
 ```
 
-Successful response excerpt from the public music guide (delivery fields only; your IDs and songs will differ):
-
 ```json
 {
   "success": true,
-  "task_id": "e72fb249-bd5b-4e2a-b20c-8a06fea5ac14",
-  "trace_id": "7dbc5b6a-b2c0-4d85-9d39-fa8a8a785ccf",
-  "data": [{"id": "b481b17a-bf50-4e10-8adc-4d5635050893", "title": "Under the Mistletoe", "audio_url": "https://cdn.acedata.cloud/assets/examples/fish/5ade0339-5f11-487e-aacc-06a908271706-8e3fcb0e5547.mp3", "state": "succeeded", "duration": 154.92}]
+  "task_id": "c409f30d-4b2f-4ad9-8ae7-f394e367713d",
+  "trace_id": "f9ff7920-2b74-4c69-867b-183cd41166fa",
+  "data": [
+    {
+      "id": "15b56d7a-1ad1-4dc6-bc74-79b102caceeb",
+      "title": "Room for One More Chair",
+      "model": "chirp-v6",
+      "audio_url": "https://cdn.acedata2.cloud/suno/15b56d7a-1ad1-4dc6-bc74-79b102caceeb.mp3",
+      "state": "succeeded",
+      "duration": 231.96
+    },
+    {
+      "id": "555bf85a-907c-4573-b6f3-e816c04aabb9",
+      "title": "Always Room for More",
+      "model": "chirp-v6",
+      "audio_url": "https://cdn.acedata2.cloud/suno/555bf85a-907c-4573-b6f3-e816c04aabb9.mp3",
+      "state": "succeeded",
+      "duration": 231.2
+    }
+  ]
 }
 ```
 
-The excerpt shows the first song from the guide, not a guarantee of a particular model's output. Open `data[].audio_url` to listen. Without `--async` this command waits for the generated songs; see the [music guide (English)](https://platform.acedata.cloud/documents/suno-audios?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen) for full response fields.
+This is the public music guide's V6 response excerpt (delivery fields only); your IDs and songs will differ. Open `data[].audio_url` to listen. Without `--async` this command waits for the generated songs; see the [music guide (English)](https://platform.acedata.cloud/documents/suno-audios-integration?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen) for full response fields.
 
 ## More examples
 
@@ -252,7 +267,11 @@ The optional boolean `error.retryable` describes the public operation: `true` pe
 | `suno wav <audio_id>` | Get lossless WAV format |
 | `suno midi <audio_id>` | Get MIDI data |
 | `suno timing <audio_id>` | Get timing/subtitle data |
-| `suno vocals <audio_id>` | Extract vocal track |
+| `suno vocals <audio_id>` | Extract a VOX voice segment (under 30 seconds) |
+
+For MIDI, first run `suno all-stems` on a completed song and wait for that task to finish. Select the desired track's `data[].id` (or `response.data[].id` in a task query), then pass that track ID to `suno midi`, not the original song ID. See the [MIDI guide (English)](https://platform.acedata.cloud/documents/suno-midi-integration?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen).
+
+`vocals` extracts a VOX voice segment, not a full-song stem: provide `--vocal-start` and `--vocal-end` in source-song seconds, with `0 <= start < end` and a duration strictly under 30 seconds. Use `data.id` as the `--vox-audio-id` for `suno persona`, together with the original song ID and the same time range. Use `stems` for full-song vocal separation. See the [VOX guide (English)](https://platform.acedata.cloud/documents/suno-vox-integration?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen).
 
 ### Task Management
 
@@ -261,6 +280,8 @@ The optional boolean `error.retryable` describes the public operation: `true` pe
 | `suno task <task_id>` | Query a single task status |
 | `suno tasks <id1> <id2>...` | Query multiple tasks at once |
 | `suno wait <task_id>` | Wait for task completion with polling |
+
+Task queries can return HTTP 200 while a generation is pending or has failed. Wait for a nonempty `finished_at`, then inspect `response.success`; failed-task details are in `response.error`. `suno wait` keeps querying the same ID while pending and exits nonzero on a failed task, without submitting another generation. See the [task guide (English)](https://platform.acedata.cloud/documents/suno-tasks-integration?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen).
 
 ### Custom Models
 
@@ -307,6 +328,8 @@ Most commands support:
 --json          Output raw JSON (for piping/scripting)
 --model TEXT    Suno model version (default: chirp-v6)
 ```
+
+`remaster` is the exception to the model default: it omits `model` unless you explicitly pass `--model`, so the API can remaster from the source audio. Use `--variation-category subtle|normal|high` to control remaster strength (API default: `normal`). The response may omit `model`; use the returned audio IDs and URLs. If it times out, query the original task ID and retain its trace ID instead of resubmitting. See the [remaster procedure in the music guide (English)](https://platform.acedata.cloud/documents/suno-audios-integration?lang=en&utm_source=github&utm_medium=referral&utm_campaign=evergreen).
 
 The `generate` and `custom` commands also support:
 
@@ -366,18 +389,17 @@ done < prompts.txt
 
 ## Available Models
 
-| Model | Version | Max Duration | Notes |
-|-------|---------|-------------|-------|
-| `chirp-v6` | V6 | — | Latest, best quality (default) |
-| `chirp-v6-wild` | V6 Wild | — | V6 wild variant |
-| `chirp-v6-mini` | V6 Mini | — | V6 compact variant |
-| `chirp-v5-5` | V5.5 | 8 min | High quality |
-| `chirp-v5` | V5 | 8 min | High quality |
-| `chirp-v4-5-plus` | V4.5+ | 8 min | Enhanced quality |
-| `chirp-v4-5` | V4.5 | 4 min | Vocal gender control |
-| `chirp-v4` | V4 | 150s | Stable |
-| `chirp-v3-5` | V3.5 | 120s | Fast |
-| `chirp-v3-0` | V3 | 120s | Legacy |
+For new integrations, choose a V6 model:
+
+| Model | Use |
+|-------|-----|
+| `chirp-v6` | General song generation and editing (default) |
+| `chirp-v6-wild` | Experimental styles and arrangements |
+| `chirp-v6-mini` | Fast creative iteration |
+
+Existing integrations can still use `chirp-v5-5`, `chirp-v5`, `chirp-v4-5-plus`, `chirp-v4-5`, `chirp-v4`, `chirp-v3-5` and `chirp-v3-0` at their original rates. These are legacy identifiers, not recommended choices for new integrations.
+
+V6 custom mode accepts lyrics up to 5000 characters, style up to 1000 and title up to 100. Inspiration-mode prompts are limited to 500 characters. Actual song length comes from `data[].duration`; a requested duration is not a guarantee.
 
 ## Configuration
 

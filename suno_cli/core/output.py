@@ -11,19 +11,16 @@ from rich.text import Text
 console = Console()
 error_console = Console(stderr=True)
 
-# Suno model versions
-SUNO_MODELS = [
-    "chirp-v3-0",
-    "chirp-v3-5",
-    "chirp-v4",
-    "chirp-v4-5",
-    "chirp-v4-5-plus",
-    "chirp-v5",
+LEGACY_MODELS = [
     "chirp-v5-5",
-    "chirp-v6",
-    "chirp-v6-wild",
-    "chirp-v6-mini",
+    "chirp-v5",
+    "chirp-v4-5-plus",
+    "chirp-v4-5",
+    "chirp-v4",
+    "chirp-v3-5",
+    "chirp-v3-0",
 ]
+SUNO_MODELS = ["chirp-v6", "chirp-v6-wild", "chirp-v6-mini", *LEGACY_MODELS]
 
 DEFAULT_MODEL = "chirp-v6"
 
@@ -124,9 +121,11 @@ def print_task_result(data: dict[str, Any]) -> None:
             continue
         status = item.get("status")
         if not status:
-            status = (
-                "completed" if item.get("finished_at") or item.get("response") else "processing"
-            )
+            status = "processing"
+            if item.get("finished_at"):
+                status = (
+                    "failed" if item.get("response", {}).get("success") is False else "completed"
+                )
         style = {
             "completed": "green",
             "processing": "yellow",
@@ -159,25 +158,19 @@ def print_task_result(data: dict[str, Any]) -> None:
 
 def print_models() -> None:
     """Print available models."""
-    table = Table(title="Available Suno Models")
+    table = Table(title="Recommended Suno Models")
     table.add_column("Model", style="cyan")
     table.add_column("Version", style="bold")
-    table.add_column("Max Duration")
-    table.add_column("Notes")
+    table.add_column("Use")
 
     models = [
-        ("chirp-v6", "V6", "—", "Latest, best quality (default)"),
-        ("chirp-v6-wild", "V6 Wild", "—", "V6 wild variant"),
-        ("chirp-v6-mini", "V6 Mini", "—", "V6 compact variant"),
-        ("chirp-v5-5", "V5.5", "8 min", "High quality"),
-        ("chirp-v5", "V5", "8 min", "High quality"),
-        ("chirp-v4-5-plus", "V4.5+", "8 min", "Enhanced quality"),
-        ("chirp-v4-5", "V4.5", "4 min", "Vocal gender control"),
-        ("chirp-v4", "V4", "150s", "Stable"),
-        ("chirp-v3-5", "V3.5", "120s", "Fast"),
-        ("chirp-v3-0", "V3", "120s", "Legacy"),
+        ("chirp-v6", "V6", "General song generation and editing (default)"),
+        ("chirp-v6-wild", "V6 Wild", "Experimental styles and arrangements"),
+        ("chirp-v6-mini", "V6 Mini", "Fast creative iteration"),
     ]
-    for model, version, duration, notes in models:
-        table.add_row(model, version, duration, notes)
+    for model, version, use in models:
+        table.add_row(model, version, use)
 
     console.print(table)
+    console.print("Legacy identifiers for existing integrations (original rates):")
+    console.print(", ".join(LEGACY_MODELS))
