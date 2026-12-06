@@ -70,7 +70,7 @@ suno = "suno_cli.main:cli"
 
 [project.urls]
 Homepage = "https://github.com/AceDataCloud/SunoCli"
-Documentation = "https://platform.acedata.cloud/documents/4da95d9d-7722-4a72-857d-bf6be86036e9"
+Documentation = "https://platform.acedata.cloud/documents/4da95d9d-7722-4a72-857d-bf6be86036e9?utm_source=pypi&utm_medium=referral&utm_campaign=evergreen"
 Repository = "https://github.com/AceDataCloud/SunoCli"
 Issues = "https://github.com/AceDataCloud/SunoCli/issues"
 Changelog = "https://github.com/AceDataCloud/SunoCli/blob/main/CHANGELOG.md"
