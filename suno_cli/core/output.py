@@ -20,7 +20,14 @@ LEGACY_MODELS = [
     "chirp-v3-5",
     "chirp-v3-0",
 ]
-SUNO_MODELS = ["chirp-v6", "chirp-v6-wild", "chirp-v6-mini", *LEGACY_MODELS]
+SUNO_MODELS = [
+    "chirp-v6",
+    "chirp-v6-wild",
+    "chirp-v6-mini",
+    "chirp-v6.1",
+    "chirp-v6.1-wild",
+    *LEGACY_MODELS,
+]
 
 DEFAULT_MODEL = "chirp-v6"
 
@@ -167,6 +174,8 @@ def print_models() -> None:
         ("chirp-v6", "V6", "General song generation and editing (default)"),
         ("chirp-v6-wild", "V6 Wild", "Experimental styles and arrangements"),
         ("chirp-v6-mini", "V6 Mini", "Fast creative iteration"),
+        ("chirp-v6.1", "V6.1", "Clearer vocals and more control"),
+        ("chirp-v6.1-wild", "V6.1 Wild", "Explore styles and arrangements"),
     ]
     for model, version, use in models:
         table.add_row(model, version, use)

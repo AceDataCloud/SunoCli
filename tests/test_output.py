@@ -36,6 +36,8 @@ class TestConstants:
             "chirp-v6",
             "chirp-v6-wild",
             "chirp-v6-mini",
+            "chirp-v6.1",
+            "chirp-v6.1-wild",
         ]:
             assert model in SUNO_MODELS
 
