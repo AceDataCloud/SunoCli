@@ -389,13 +389,15 @@ done < prompts.txt
 
 ## Available Models
 
-For new integrations, choose a V6 model:
+Pass the model ID with `--model`, for example `suno generate "A piano duet at dawn" --model chirp-v6.1-wild --async --json`. Use `suno models` to see the choices supported by your installed CLI.
 
 | Model | Use |
 |-------|-----|
 | `chirp-v6` | General song generation and editing (default) |
 | `chirp-v6-wild` | Experimental styles and arrangements |
 | `chirp-v6-mini` | Fast creative iteration |
+| `chirp-v6.1` | Clearer vocals and more control over the arrangement |
+| `chirp-v6.1-wild` | Explore variations in style and instrumentation |
 
 Existing integrations can still use `chirp-v5-5`, `chirp-v5`, `chirp-v4-5-plus`, `chirp-v4-5`, `chirp-v4`, `chirp-v3-5` and `chirp-v3-0` at their original rates. These are legacy identifiers, not recommended choices for new integrations.
 
