@@ -204,6 +204,8 @@ For another edit, use the chosen **complete result's audio ID**, not its task ID
 
 Successful `suno lyrics` requests cost **0.08 Credits** each, even when several lyric candidates are returned. Successful `suno voice` creation costs **0.15 Credits** per request. Successful `suno stems` (`action=stems`) costs **0.56 Credits** per request, with vocals and accompaniment counted together. Failed requests are not charged; applicable consumption discounts follow the actual bill. These prices do not apply to other actions such as `all_stems` or `extract_stem`.
 
+For `suno upload --mode enhanced`, the platform configures a **0.06-Credit reservation** per request. This is not the final upload charge and does not apply to standard uploads.
+
 ### Audio and persona availability precheck
 
 Use the song's `audio_id` from a completed Suno task, not its `task_id`. To check a voice instead, pass `--persona-id` from voice creation, using the original application and caller on a creation channel that supports persona checks. Supply exactly one UUID. Both checks call authenticated `POST /suno/availability` synchronously, currently consume no Credits, and do not submit a generation or poll a task.
